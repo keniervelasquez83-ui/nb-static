@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./catalog-data.js?v=2026-12-22a"></script>
-<script src="./support.js?v=2026-12-22a"></script>
+<script src="./catalog-data.js?v=2026-12-23a"></script>
+<script src="./support.js?v=2026-12-23a"></script>
 </head>
 <body>
 <x-dc>
@@ -871,7 +871,7 @@ class Component extends DCLogic {
   ];
   // Subir esto en cada cambio que se despliegue: aparece bajo la barra de progreso y
   // permite ver de un vistazo si Netlify (o el cache del navegador) sirve lo ultimo.
-  BUILD = "2026-12-22a";
+  BUILD = "2026-12-23a";
 
   FAMILY_COLOR = {"Musicales / Teatro":"#FCD34D","Hip-Hop / R&B":"#FBBF24","Melodic Death":"#C6FF3A","Deathcore":"#EF4444","Death / Tech Death":"#D42A2A","Mathcore / Caótico":"#F97316","Metalcore":"#FF3B6B","Prog / Djent":"#3BE0FF","Power / Symphonic / Folk":"#FFD93B","Black / Doom / Sludge":"#9B8CFF","Thrash / Groove / Heavy":"#FB923C","Nu Metal / Industrial":"#9B6BFF","Alt Metal / Grunge":"#7FB0FF","Avant-garde / Experimental":"#B6FF3A","Funk / Jazz":"#FBBF24","Post-Rock / Instrumental":"#6B9BFF","Punk / Emo":"#F43F5E","Art Pop / Teatral":"#F472B6","Indie / Psych / Garage":"#3BFFB2","Synth / Electrónico":"#FF6BD6","Pop / K-Pop":"#F472B6","Prog Rock clásico":"#22D3EE","Rock clásico / Hard Rock":"#7FB0FF","Clásica moderna":"#E07BFF","Folk / Músicas del mundo":"#5AD95A","Por confirmar":"#8a8ea6","Otros":"#8a8ea6"};
 
@@ -1320,7 +1320,7 @@ class Component extends DCLogic {
       const pick = this.lsget('pick:' + name);
       el.innerHTML = this.genCover(name, cols);
       if (pick) { this.setImg(el, pick); continue; }
-      if (this._relCache[this.relKey(a)] || this.lsget('rel2:' + this.relKey(a)) != null) {
+      if (this.relHay(this.relKey(a))) {
         this.getReleases(a, list => { const art = this.bestArt(list); if (art && el._covName === name) this.setImg(el, art); });
       } else this._covIO.observe(el);
     }
@@ -1346,7 +1346,12 @@ class Component extends DCLogic {
     window[c] = d => { if (done) return; done = true; this._netFails = 0; try { cb(d); } finally { delete window[c]; sc.remove(); } };
     const sc = document.createElement('script'); sc.onerror = () => { if (done) return; done = true; this._netFails = (this._netFails || 0) + 1; try { cb(null); } finally { delete window[c]; } };
     sc.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + c; document.body.appendChild(sc); }
-  normT(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  // títulos en chino, japonés o cirílico: sin letras latinas quedaban en blanco y todos los discos se juntaban en uno (23-dic-2026)
+  normT(t) { const s = String(t || '').toLowerCase(); return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() || s.trim(); }
+  // listas guardadas antes del 23-dic-2026: con un título sin letras latinas puede faltar el resto de los que eran así → se piden otra vez, una sola vez
+  sinLatinas(list) { return (list || []).some(r => !/[a-z0-9]/i.test(String(r.t || '').normalize('NFD'))); }
+  relHay(key) { if (this._relCache[key]) return true; const s = this.lsget('rel2:' + key); if (s == null) return false; if (this.lsget('relx:' + key) != null) return true;
+    try { return !this.sinLatinas(JSON.parse(s)); } catch (e) { return false; } }
   baseTitle(t) { return String(t || '').replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' ').replace(/\s+[-–]?\s*(single|ep)\s*$/i, '').replace(/\s+/g, ' ').trim(); }
   NOT_STUDIO = /\b(live|en vivo|unplugged|sessions?|demo(s)?|single|ep|greatest hits|best of|anthology|compilation|collection|b\s?-?sides?|remaster(ed)?|reissue|deluxe|expanded|instrumental(s)?|remix(es)?|karaoke|tribute|covers?|split|box set|anniversary|edition|tour|soundtrack|commentary|acoustic)\b/i;
   famGenreRe(a) { const f = this.familyOf(a.genre);
@@ -1440,12 +1445,13 @@ class Component extends DCLogic {
   finishRel(name, list, cb) { list.sort((x, y) => (x.y || '9999').localeCompare(y.y || '9999'));
     const seen = {}, out = []; list.forEach(r => { const k = this.normT(r.t); if (r.t && !seen[k]) { seen[k] = 1; out.push(r); } });
     // vacío = probable rate-limit → NO cachear el fallo; un sweep posterior reintenta
-    if (out.length) { this._relCache[name] = out; this.lsset('rel2:' + name, JSON.stringify(out)); }
+    if (out.length) { this._relCache[name] = out; this.lsset('rel2:' + name, JSON.stringify(out)); if (this.sinLatinas(out)) this.lsset('relx:' + name, '1'); }
     cb(out); }
   netReady(cb) { if (document.readyState === 'complete') cb(); else window.addEventListener('load', () => setTimeout(cb, 300), { once: true }); }
   getReleases(a, cb) { const name = this.relKey(a);
     if (this._relCache[name]) return cb(this._relCache[name]);
-    const ls = this.lsget('rel2:' + name); if (ls != null) { try { const arr = JSON.parse(ls); this._relCache[name] = arr; return cb(arr); } catch (e) {} }
+    const ls = this.lsget('rel2:' + name); if (ls != null) { try { const arr = JSON.parse(ls); if (this.relHay(name)) { this._relCache[name] = arr; return cb(arr); }
+      const cb0 = cb; cb = l => cb0(l && l.length ? l : arr); } catch (e) {} }
     if (document.readyState !== 'complete') { this.netReady(() => this.getReleases(a, cb)); return; }
     this._cq = this._cq || []; this._cqA = this._cqA || 0;
     this._cq.push(fin => {
@@ -1510,7 +1516,7 @@ class Component extends DCLogic {
     if (this._netFails >= 6) { setTimeout(() => { this._netFails = 0; this.trickle(i); }, 45000); return; }
     const ALL = this.state.data; if (!ALL || i >= ALL.length) return;
     const a = ALL[i];
-    if (!this._relCache[this.relKey(a)] && this.lsget('rel2:' + this.relKey(a)) == null) {
+    if (!this.relHay(this.relKey(a))) {
       this.getReleases(a, list => {
         const art = this.bestArt(list || []);
         if (art && !this.lsget('pick:' + a.name)) {
