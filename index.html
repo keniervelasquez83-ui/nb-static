@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./catalog-data.js?v=2026-12-24c"></script>
-<script src="./support.js?v=2026-12-24c"></script>
+<script src="./catalog-data.js?v=2026-12-25a"></script>
+<script src="./support.js?v=2026-12-25a"></script>
 </head>
 <body>
 <x-dc>
@@ -832,6 +832,8 @@ class Component extends DCLogic {
     // no robarle esa etiqueta, y separados mas de 42 grados para que el flujo no salga monocromo.
     [/cl[aá]sica|classical/,'#D98BFF'],[/minimalis/,'#FF8BD0'],
     [/percusi[oó]n|pianola|micropolif|ballet|cuarteto|orquestal|folclore/,'#8BA0FF'],
+    // 25-dic-2026: segundas etiquetas de Pop y Art Pop que salian sin color propio.
+    [/idol/,'#FFE36B'],[/vocaloid/,'#39C5BB'],[/chanson/,'#6B8CFF'],[/teatral/,'#FFBE5C'],
     [/tango|bandone/,'#9AE04B'],[/flamenco/,'#4BD68A'],[/hindust|tabla|raga/,'#3BCFB0'],[/afrobeat/,'#E0A04B'],
     [/punk/,'#FF7A5C'],
     [/pop/,'#FF5CB0'],[/rock/,'#7AA8FF']
@@ -871,7 +873,7 @@ class Component extends DCLogic {
   ];
   // Subir esto en cada cambio que se despliegue: aparece bajo la barra de progreso y
   // permite ver de un vistazo si Netlify (o el cache del navegador) sirve lo ultimo.
-  BUILD = "2026-12-24c";
+  BUILD = "2026-12-25a";
 
   FAMILY_COLOR = {"Musicales / Teatro":"#FCD34D","Hip-Hop / R&B":"#FBBF24","Melodic Death":"#C6FF3A","Deathcore":"#EF4444","Death / Tech Death":"#D42A2A","Mathcore / Caótico":"#F97316","Metalcore":"#FF3B6B","Prog / Djent":"#3BE0FF","Power / Symphonic / Folk":"#FFD93B","Black / Doom / Sludge":"#9B8CFF","Thrash / Groove / Heavy":"#FB923C","Nu Metal / Industrial":"#9B6BFF","Alt Metal / Grunge":"#7FB0FF","Avant-garde / Experimental":"#B6FF3A","Funk / Jazz":"#FBBF24","Post-Rock / Instrumental":"#6B9BFF","Punk / Emo":"#F43F5E","Art Pop / Teatral":"#F472B6","Indie / Psych / Garage":"#3BFFB2","Synth / Electrónico":"#FF6BD6","Pop / K-Pop":"#F472B6","Prog Rock clásico":"#22D3EE","Rock clásico / Hard Rock":"#7FB0FF","Clásica moderna":"#E07BFF","Folk / Músicas del mundo":"#5AD95A","Por confirmar":"#8a8ea6","Otros":"#8a8ea6"};
 
@@ -942,14 +944,16 @@ class Component extends DCLogic {
     if (i >= 0 && L[i + 1]) return L[i + 1];
     return L.filter(l => !this.TIT_DESC.includes(l) && l !== 'El mapa:').join(' ');
   }
-  descBloques(d) {
+  // En Clásica moderna la unidad es la obra, salvo en los tres que publican discos (25-dic-2026)
+  porObra(a) { return this.familyOf(a.genre) === 'Clásica moderna' && !['Kali Malone', 'Hildur Guðnadóttir', 'Arnold Dreyblatt'].includes(a.name); }
+  descBloques(d, obra) {
     const MARCA = { '▲': ['arriba', '#7fd6a2'], '●': ['medio', '#a9adbf'], '▼': ['abajo', '#ef8a7a'], '·': ['', '#8b8f9e'] };
     const out = [];
     for (const l of String(d || '').split('\n').map(s => s.trim()).filter(Boolean)) {
       const b = { isH: false, isP: false, isAviso: false, isDisco: false, isEntrada: false, t: '', mark: '', mc: '', title: '', year: '' };
       let m;
       if (this.TIT_DESC.includes(l)) { b.isH = true; b.t = l; }
-      else if (l === 'El mapa:') { b.isH = true; b.t = 'Disco a disco'; }
+      else if (l === 'El mapa:') { b.isH = true; b.t = obra ? 'Obra a obra' : 'Disco a disco'; }
       else if (/^Entrada:/.test(l)) { out.push({ ...b, isH: true, t: 'Por dónde entrar' }); b.isEntrada = true; b.t = l.replace(/^Entrada:\s*/, ''); }
       else if ((m = l.match(/^([▲●▼·]) (.+) \((\d{4})\): (.*)$/))) { b.isDisco = true; b.mark = MARCA[m[1]][0]; b.mc = MARCA[m[1]][1]; b.title = m[2]; b.year = m[3]; b.t = m[4]; }
       else if (/^Ojo, está en el borde/.test(l)) { b.isAviso = true; b.t = l; }
@@ -2020,7 +2024,7 @@ class Component extends DCLogic {
       const pl = { 1: 'empieza aquí', 2: 'alta afinidad', 3: 'más adelante', 4: 'curiosidad' }[p];
       dt = { ...vm, lv: (a.pend ? 'por confirmar · sin tier' : (p === 2 && a.p25) ? 'nivel 2.5 · sobresale del ②' : 'nivel ' + p + ' · ' + pl) + ' · ' + this.familyOf(a.genre),
         desc: a.desc, edge: this.rgba(vm.acc === '#8b8f9e' ? '#8a8ea6' : vm.acc, .5),
-        descNueva: (a.desc || '').indexOf('\n') >= 0, descVieja: (a.desc || '').indexOf('\n') < 0, bloques: this.descBloques(a.desc),
+        descNueva: (a.desc || '').indexOf('\n') >= 0, descVieja: (a.desc || '').indexOf('\n') < 0, bloques: this.descBloques(a.desc, this.porObra(a)),
         afxNueva: (a.afx || '').indexOf('\nPor qué encaja contigo\n') >= 0, afxVieja: (a.afx || '').indexOf('\nPor qué encaja contigo\n') < 0, afxB: this.afxBloques(a.afx),
         // Afinidad (Ken, 6-oct-2026): número y, detrás de un botón, por qué tiene esa afinidad y ese puesto
         hasAf: a.af != null, afBtn: 'Afinidad ' + a.af + '/100' + (a.afx ? (s.afxOpen ? ' · ocultar' : ' · ¿por qué?') : ''),
