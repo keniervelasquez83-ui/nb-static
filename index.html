@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./catalog-data.js?v=2026-12-25c"></script>
-<script src="./support.js?v=2026-12-25c"></script>
+<script src="./catalog-data.js?v=2026-12-26a"></script>
+<script src="./support.js?v=2026-12-26a"></script>
 </head>
 <body>
 <x-dc>
@@ -638,6 +638,24 @@ window.__prof={};window.__pf=function(k,ms){var p=window.__prof;p[k]=p[k]||[0,0,
           </sc-for>
         </div>
       </sc-if>
+      <!-- Qué grabación poner (Ken, 26-dic-2026): una por cada obra de las de arriba, con enlace al disco en Apple Music Colombia. Campo `grab` de la ficha -->
+      <sc-if value="{{dt.hasGrab}}" hint-placeholder-val="{{false}}">
+        <div style="margin:4px 26px 0;position:relative;z-index:1;max-width:72ch">
+          <div style="font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:{{dt.acc}};margin:22px 0 7px">Qué grabación poner</div>
+          <p style="font-size:13.5px;line-height:1.6;color:#8b8f9e;margin:0 0 8px">{{dt.grabIntro}}</p>
+          <sc-for list="{{dt.grab}}" as="gr" hint-placeholder-count="0">
+            <div style="display:grid;grid-template-columns:70px 1fr;gap:12px;padding:9px 0;border-top:1px solid rgba(255,255,255,.07)">
+              <div style="font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:#8b8f9e;padding-top:3px">{{gr.min}}</div>
+              <div style="font-size:14px;line-height:1.62;color:#d6d9e6;min-width:0">
+                <span style="font-weight:600;color:#ECEEF2">{{gr.o}}</span> <span style="font-family:'Space Mono',monospace;font-size:11px;color:#8b8f9e">{{gr.y}}</span><br>
+                <sc-if value="{{gr.hasUrl}}" hint-placeholder-val="{{true}}"><a href="{{gr.url}}" target="_blank" rel="noopener" style="color:{{dt.acc}};text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px">{{gr.v}}</a><span style="font-size:13px;color:#a9adbf">{{gr.p}}</span><br></sc-if>{{gr.t}}
+                <sc-if value="{{gr.hasOjo}}" hint-placeholder-val="{{false}}"><div style="color:#e2c48a;margin-top:3px">Ojo: {{gr.ojo}}</div></sc-if>
+                <sc-if value="{{gr.hasAlt}}" hint-placeholder-val="{{false}}"><div style="font-size:13px;color:#a9adbf;margin-top:3px">Otra buena: <a href="{{gr.altUrl}}" target="_blank" rel="noopener" style="color:#c9ccda;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px">{{gr.altV}}</a>{{gr.altT}}</div></sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
       <sc-if value="{{dt.hasAf}}" hint-placeholder-val="{{false}}">
         <div style="margin:16px 26px 0;position:relative;z-index:1">
           <button onClick="{{toggleAfx}}" title="Por qué tiene esta afinidad y este puesto dentro de su tier" style="font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid rgba(255,214,102,.45);background:rgba(255,214,102,.08);color:#FFD666;cursor:pointer">{{dt.afBtn}}</button>
@@ -873,7 +891,7 @@ class Component extends DCLogic {
   ];
   // Subir esto en cada cambio que se despliegue: aparece bajo la barra de progreso y
   // permite ver de un vistazo si Netlify (o el cache del navegador) sirve lo ultimo.
-  BUILD = "2026-12-25c";
+  BUILD = "2026-12-26a";
 
   FAMILY_COLOR = {"Musicales / Teatro":"#FCD34D","Hip-Hop / R&B":"#FBBF24","Melodic Death":"#C6FF3A","Deathcore":"#EF4444","Death / Tech Death":"#D42A2A","Mathcore / Caótico":"#F97316","Metalcore":"#FF3B6B","Prog / Djent":"#3BE0FF","Power / Symphonic / Folk":"#FFD93B","Black / Doom / Sludge":"#9B8CFF","Thrash / Groove / Heavy":"#FB923C","Nu Metal / Industrial":"#9B6BFF","Alt Metal / Grunge":"#7FB0FF","Avant-garde / Experimental":"#B6FF3A","Funk / Jazz":"#FBBF24","Post-Rock / Instrumental":"#6B9BFF","Punk / Emo":"#F43F5E","Art Pop / Teatral":"#F472B6","Indie / Psych / Garage":"#3BFFB2","Synth / Electrónico":"#FF6BD6","Pop / K-Pop":"#F472B6","Prog Rock clásico":"#22D3EE","Rock clásico / Hard Rock":"#7FB0FF","Clásica moderna":"#E07BFF","Folk / Músicas del mundo":"#5AD95A","Por confirmar":"#8a8ea6","Otros":"#8a8ea6"};
 
@@ -965,6 +983,14 @@ class Component extends DCLogic {
   afxBloques(x) {
     return String(x || '').split('\n').map(s => s.trim()).filter(Boolean).map((l, i) =>
       ({ isCab: i === 0, isH: i > 0 && this.TIT_AFX.includes(l), isP: i > 0 && !this.TIT_AFX.includes(l), t: l }));
+  }
+  // Qué grabación poner (Ken, 26-dic-2026): a.grab = [{ o: 'Obra', y: 1924, v: 'intérpretes (sello, año)', m: minutos, id: 'disco en Apple Music', t: 'por qué', ojo, alt: { v, m, id, t } }]
+  grabVM(a) {
+    const L = a.grab || []; if (!L.length) return { hasGrab: false, grab: [], grabIntro: '' };
+    const url = id => 'https://music.apple.com/co/album/' + id, min = m => m ? m + ' min' : '';
+    return { hasGrab: true, grabIntro: 'Una para cada obra destacada (▲). El enlace abre el disco en Apple Music, y al lado van las pistas de la obra si el disco trae más cosas.',
+      grab: L.map(g => { const al = g.alt || {}; return { o: g.o, y: g.y || '', v: g.v, min: min(g.m), hasUrl: !!g.id, url: g.id ? url(g.id) : '', p: g.p ? ' · ' + g.p : '', t: g.t || '', hasOjo: !!g.ojo, ojo: g.ojo || '',
+        hasAlt: !!al.id, altV: al.v || '', altUrl: al.id ? url(al.id) : '', altT: (al.p ? ' · ' + al.p : '') + (al.m ? ', ' + al.m + ' min' : '') + (al.t ? '. ' + al.t : '') }; }) };
   }
   TIT_DESC = ['En corto', 'Cómo suena', 'Lo mejor', 'Lo que flojea'];
   TIT_AFX = ['Por qué encaja contigo', 'Lo que la frena', 'Dónde queda en su tier'];
@@ -2025,6 +2051,7 @@ class Component extends DCLogic {
       dt = { ...vm, lv: (a.pend ? 'por confirmar · sin tier' : (p === 2 && a.p25) ? 'nivel 2.5 · sobresale del ②' : 'nivel ' + p + ' · ' + pl) + ' · ' + this.familyOf(a.genre),
         desc: a.desc, edge: this.rgba(vm.acc === '#8b8f9e' ? '#8a8ea6' : vm.acc, .5),
         descNueva: (a.desc || '').indexOf('\n') >= 0, descVieja: (a.desc || '').indexOf('\n') < 0, bloques: this.descBloques(a.desc, this.porObra(a)),
+        ...this.grabVM(a),
         afxNueva: (a.afx || '').indexOf('\nPor qué encaja contigo\n') >= 0, afxVieja: (a.afx || '').indexOf('\nPor qué encaja contigo\n') < 0, afxB: this.afxBloques(a.afx),
         // Afinidad (Ken, 6-oct-2026): número y, detrás de un botón, por qué tiene esa afinidad y ese puesto
         hasAf: a.af != null, afBtn: 'Afinidad ' + a.af + '/100' + (a.afx ? (s.afxOpen ? ' · ocultar' : ' · ¿por qué?') : ''),
